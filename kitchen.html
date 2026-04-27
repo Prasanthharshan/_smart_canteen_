@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Kitchen Panel</title>
+
+<style>
+body{
+font-family:Arial;
+background:#111;
+color:white;
+text-align:center;
+}
+
+.card{
+background:white;
+color:black;
+margin:10px;
+padding:10px;
+border-radius:10px;
+text-align:left;
+}
+
+.badge{
+padding:5px 10px;
+border-radius:6px;
+color:white;
+font-size:12px;
+}
+
+.placed{background:gray;}
+.preparing{background:orange;}
+.ready{background:blue;}
+.delivered{background:green;}
+</style>
+</head>
+
+<body>
+
+<h2>👨‍🍳 Kitchen Dashboard (Firebase)</h2>
+
+<div id="list"></div>
+
+<script type="module">
+
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+import {
+getFirestore,
+collection,
+onSnapshot
+} from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+
+const firebaseConfig = {
+apiKey: "AIzaSyBbs8qAU5At6BzurI9STceIEgTMFjjF7TQ",
+authDomain: "canteen-syst.firebaseapp.com",
+projectId: "canteen-syst",
+storageBucket: "canteen-syst.appspot.com",
+messagingSenderId: "373844766358",
+appId: "1:373844766358:web:4ab0e07d2341409a10dcb7"
+};
+
+const app = initializeApp(firebaseConfig);
+const db = getFirestore(app);
+
+/* 🔔 NOTIFICATION */
+let lastCount = 0;
+let audio = new Audio("https://actions.google.com/sounds/v1/alarms/beep_short.ogg");
+
+/* 🔥 REALTIME */
+onSnapshot(collection(db,"orders"),(snap)=>{
+
+if(lastCount !== 0 && snap.size > lastCount){
+audio.play();
+alert("🔔 New Order for Kitchen!");
+}
+lastCount = snap.size;
+
+let html="";
+
+if(snap.empty){
+document.getElementById("list").innerHTML="No Orders Yet";
+return;
+}
+
+snap.forEach((d)=>{
+
+let o=d.data();
+
+let orderId = o.orderId || d.id;
+
+/* ITEMS */
+let itemsText="";
+
+if(o.items){
+if(Array.isArray(o.items)){
+itemsText = o.items.map(x=>{
+if(typeof x==="string") return x;
+if(x.item) return x.item;
+if(x.name) return x.name;
+return "Item";
+}).join(", ");
+}else{
+itemsText = o.items;
+}
+}
+
+/* STATUS */
+let status=o.status || "Order Placed";
+
+let cls="placed";
+if(status==="Preparing") cls="preparing";
+if(status==="Ready") cls="ready";
+if(status==="Delivered") cls="delivered";
+
+html+=`
+<div class="card">
+
+<h3>📦 ${orderId}</h3>
+
+<p><b>Items:</b> ${itemsText}</p>
+
+<p><b>Total:</b> ₹${o.total}</p>
+
+<p>
+<b>Status:</b>
+<span class="badge ${cls}">${status}</span>
+</p>
+
+</div>
+`;
+
+});
+
+document.getElementById("list").innerHTML=html;
+
+});
+
+</script>
+
+</body>
+</html>

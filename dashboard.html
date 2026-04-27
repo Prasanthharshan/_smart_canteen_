@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Admin Dashboard</title>
+
+<style>
+body{
+font-family:Arial;
+background:#f2f2f2;
+text-align:center;
+}
+
+.top{
+display:flex;
+justify-content:space-around;
+flex-wrap:wrap;
+margin:10px;
+}
+
+.card{
+background:white;
+padding:10px;
+width:30%;
+border-radius:10px;
+box-shadow:0px 0px 5px gray;
+margin:5px;
+}
+
+table{
+width:95%;
+margin:auto;
+border-collapse:collapse;
+background:white;
+}
+
+th,td{
+border:1px solid #ccc;
+padding:8px;
+}
+
+th{
+background:#333;
+color:white;
+}
+
+button{
+padding:5px;
+margin:2px;
+border:none;
+color:white;
+border-radius:5px;
+cursor:pointer;
+}
+
+.prep{background:orange;}
+.ready{background:blue;}
+.del{background:green;}
+
+.badge{
+padding:4px 8px;
+border-radius:6px;
+color:white;
+font-size:12px;
+font-weight:bold;
+}
+
+.high{background:red;}
+.normal{background:green;}
+
+.priorityRow{
+background:#ffe5e5;
+}
+</style>
+</head>
+
+<body>
+
+<h2>🧑‍💼 Admin Dashboard (Working Version)</h2>
+
+<div class="top">
+<div class="card">
+<h3>📦 Orders</h3>
+<p id="ordersCount">0</p>
+</div>
+
+<div class="card">
+<h3>💰 Sales</h3>
+<p id="sales">₹0</p>
+</div>
+
+<div class="card">
+<h3>🍔 Burger</h3>
+<p id="burger">0</p>
+</div>
+</div>
+
+<table>
+<thead>
+<tr>
+<th>Order ID</th>
+<th>Items</th>
+<th>Total</th>
+<th>Status</th>
+<th>Priority</th>
+<th>Action</th>
+</tr>
+</thead>
+<tbody id="data"></tbody>
+</table>
+
+<script>
+
+/* 🔥 AUTO REFRESH (NO FIREBASE) */
+setInterval(load,2000);
+
+function load(){
+
+let orders = JSON.parse(localStorage.getItem("orders") || "[]");
+
+/* 🔥 PRIORITY DEFAULT */
+orders.forEach(o=>{
+if(!o.priority){
+o.priority="Normal";
+}
+});
+
+/* 🔥 SORT */
+orders.sort((a,b)=>{
+if(a.priority==="High" && b.priority!=="High") return -1;
+if(a.priority!=="High" && b.priority==="High") return 1;
+return 0;
+});
+
+let html="";
+let totalSales=0;
+let burgerCount=0;
+
+orders.forEach((o,i)=>{
+
+let itemsText="";
+if(Array.isArray(o.items)){
+itemsText=o.items.map(x=>x.item).join(", ");
+}else{
+itemsText=o.items;
+}
+
+let total=Number(o.total||0);
+totalSales+=total;
+
+if(itemsText.toLowerCase().includes("burger")){
+burgerCount++;
+}
+
+let badgeClass=(o.priority==="High")?"high":"normal";
+let label=(o.priority==="High")?"⭐ PRIORITY":"Normal";
+let rowClass=(o.priority==="High")?"priorityRow":"";
+
+html+=`
+<tr class="${rowClass}">
+<td>${o.orderId}</td>
+<td>${itemsText}</td>
+<td>₹${total}</td>
+<td>${o.status}</td>
+<td><span class="badge ${badgeClass}">${label}</span></td>
+<td>
+<button class="prep" onclick="update(${i},'Preparing')">Preparing</button>
+<button class="ready" onclick="update(${i},'Ready')">Ready</button>
+<button class="del" onclick="update(${i},'Delivered')">Delivered</button>
+</td>
+</tr>
+`;
+});
+
+document.getElementById("data").innerHTML=html;
+document.getElementById("ordersCount").innerText=orders.length;
+document.getElementById("sales").innerText="₹"+totalSales;
+document.getElementById("burger").innerText=burgerCount;
+
+}
+
+/* UPDATE STATUS */
+function update(i,status){
+
+let orders = JSON.parse(localStorage.getItem("orders") || "[]");
+
+orders[i].status=status;
+
+localStorage.setItem("orders",JSON.stringify(orders));
+
+load();
+
+}
+
+load();
+
+</script>
+
+</body>
+</html>

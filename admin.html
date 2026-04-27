@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Admin Dashboard</title>
+
+<style>
+body{
+font-family:Arial;
+background:#f2f2f2;
+text-align:center;
+}
+
+.top{
+display:flex;
+justify-content:space-around;
+flex-wrap:wrap;
+margin:10px;
+}
+
+.card{
+background:white;
+padding:10px;
+width:30%;
+border-radius:10px;
+box-shadow:0px 0px 5px gray;
+margin:5px;
+}
+
+table{
+width:95%;
+margin:auto;
+border-collapse:collapse;
+background:white;
+}
+
+th,td{
+border:1px solid #ccc;
+padding:8px;
+}
+
+th{
+background:#333;
+color:white;
+}
+
+button{
+padding:5px;
+margin:2px;
+border:none;
+color:white;
+border-radius:5px;
+cursor:pointer;
+}
+
+.prep{background:orange;}
+.ready{background:blue;}
+.del{background:green;}
+
+/* 🔥 PRIORITY BADGE */
+.badge{
+padding:4px 8px;
+border-radius:6px;
+color:white;
+font-size:12px;
+font-weight:bold;
+}
+
+.high{background:red;}
+.normal{background:green;}
+
+/* 🔥 ROW HIGHLIGHT */
+.priorityRow{
+background:#ffe5e5;
+}
+</style>
+</head>
+
+<body>
+
+<h2>🧑‍💼 Admin Dashboard (Final)</h2>
+
+<!-- STATS -->
+<div class="top">
+<div class="card">
+<h3>📦 Orders</h3>
+<p id="ordersCount">0</p>
+</div>
+
+<div class="card">
+<h3>💰 Sales</h3>
+<p id="sales">₹0</p>
+</div>
+
+<div class="card">
+<h3>🍔 Burger</h3>
+<p id="burger">0</p>
+</div>
+</div>
+
+<!-- TABLE -->
+<table>
+<thead>
+<tr>
+<th>Order ID</th>
+<th>Items</th>
+<th>Total</th>
+<th>Status</th>
+<th>Priority</th>
+<th>Action</th>
+</tr>
+</thead>
+<tbody id="data"></tbody>
+</table>
+
+<!-- CHART -->
+<h3>📊 Sales Chart</h3>
+<canvas id="myChart" style="max-width:600px;margin:auto;"></canvas>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<script type="module">
+
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+import {
+getFirestore,
+collection,
+onSnapshot,
+updateDoc,
+doc
+} from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+
+const firebaseConfig = {
+apiKey: "AIzaSyBbs8qAU5At6BzurI9STceIEgTMFjjF7TQ",
+authDomain: "canteen-syst.firebaseapp.com",
+projectId: "canteen-syst",
+storageBucket: "canteen-syst.appspot.com",
+messagingSenderId: "373844766358",
+appId: "1:373844766358:web:4ab0e07d2341409a10dcb7"
+};
+
+const app = initializeApp(firebaseConfig);
+const db = getFirestore(app);
+
+/* 🔔 NOTIFICATION */
+let lastCount = 0;
+let audio = new Audio("https://actions.google.com/sounds/v1/alarms/beep_short.ogg");
+
+onSnapshot(collection(db,"orders"),(snap)=>{
+
+if(lastCount !== 0 && snap.size > lastCount){
+audio.play();
+alert("🔔 New Order Received!");
+}
+lastCount = snap.size;
+
+/* ARRAY */
+let ordersArr = [];
+snap.forEach((d)=>{
+ordersArr.push({id:d.id,...d.data()});
+});
+
+/* 🔥 PRIORITY SORT */
+ordersArr.sort((a,b)=>{
+if(a.priority==="High" && b.priority!=="High") return -1;
+if(a.priority!=="High" && b.priority==="High") return 1;
+return 0;
+});
+
+let html="";
+let totalSales=0;
+let burgerCount=0;
+let itemMap={};
+
+ordersArr.forEach((o)=>{
+
+/* ITEMS */
+let itemsText="";
+if(o.items && Array.isArray(o.items)){
+itemsText=o.items.map(x=>{
+let name=(typeof x==="string")?x:(x.item||x.name||"Item");
+
+/* CHART */
+itemMap[name]=(itemMap[name]||0)+1;
+
+return name;
+}).join(", ");
+}
+
+/* TOTAL */
+let total=Number(o.total||0);
+totalSales+=total;
+
+if(itemsText.toLowerCase().includes("burger")){
+burgerCount++;
+}
+
+/* PRIORITY */
+let priority=o.priority||"Normal";
+let badgeClass=(priority==="High")?"high":"normal";
+let label=(priority==="High")?"⭐ PRIORITY":"Normal";
+let rowClass=(priority==="High")?"priorityRow":"";
+
+/* TABLE */
+html+=`
+<tr class="${rowClass}">
+<td>${o.orderId}</td>
+<td>${itemsText}</td>
+<td>₹${total}</td>
+<td>${o.status}</td>
+<td><span class="badge ${badgeClass}">${label}</span></td>
+<td>
+<button class="prep" onclick="update('${o.id}','Preparing')">Preparing</button>
+<button class="ready" onclick="update('${o.id}','Ready')">Ready</button>
+<button class="del" onclick="update('${o.id}','Delivered')">Delivered</button>
+</td>
+</tr>
+`;
+
+});
+
+/* UI UPDATE */
+document.getElementById("data").innerHTML=html;
+document.getElementById("ordersCount").innerText=ordersArr.length;
+document.getElementById("sales").innerText="₹"+totalSales;
+document.getElementById("burger").innerText=burgerCount;
+
+/* CHART */
+let labels=Object.keys(itemMap);
+let values=Object.values(itemMap);
+
+if(window.chart) window.chart.destroy();
+
+let ctx=document.getElementById("myChart");
+
+window.chart=new Chart(ctx,{
+type:"bar",
+data:{
+labels:labels,
+datasets:[{
+label:"Orders Count",
+data:values
+}]
+}
+});
+
+});
+
+/* UPDATE */
+window.update=async function(id,status){
+await updateDoc(doc(db,"orders",id),{status:status});
+};
+
+</script>
+
+</body>
+</html>

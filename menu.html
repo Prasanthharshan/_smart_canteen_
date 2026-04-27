@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Smart Canteen Menu</title>
+
+<style>
+body{
+font-family:Arial;
+margin:0;
+background:url("https://images.unsplash.com/photo-1504674900247-0877df9cc836");
+background-size:cover;
+color:white;
+text-align:center;
+}
+
+body::before{
+content:"";
+position:fixed;
+width:100%;
+height:100%;
+background:rgba(0,0,0,0.6);
+z-index:-1;
+}
+
+.grid{
+display:grid;
+grid-template-columns:repeat(auto-fit,minmax(140px,1fr));
+gap:10px;
+padding:10px;
+}
+
+.card{
+background:white;
+color:black;
+border-radius:12px;
+padding:8px;
+}
+
+.card img{
+width:100%;
+height:90px;
+object-fit:cover;
+border-radius:8px;
+}
+
+button{
+width:100%;
+padding:6px;
+background:#ff512f;
+color:white;
+border:none;
+border-radius:6px;
+margin-top:5px;
+cursor:pointer;
+}
+
+select,input{
+padding:8px;
+margin-top:10px;
+border-radius:6px;
+border:none;
+width:90%;
+}
+</style>
+</head>
+
+<body>
+
+<h2>🍔 Smart Canteen</h2>
+
+<!-- 👤 USER TYPE -->
+<h3>👤 Select User</h3>
+<select id="userType">
+<option value="customer">Customer</option>
+<option value="staff">Staff</option>
+</select>
+
+<div class="grid">
+
+<div class="card">
+<img src="https://images.unsplash.com/photo-1550547660-d9450f859349">
+<h3>Burger</h3>
+<p>₹100</p>
+<button onclick="add('Burger',100)">Add</button>
+</div>
+
+<div class="card">
+<img src="https://images.unsplash.com/photo-1548365328-9f547c1b7f4f">
+<h3>Pizza</h3>
+<p>₹150</p>
+<button onclick="add('Pizza',150)">Add</button>
+</div>
+
+<div class="card">
+<img src="https://images.unsplash.com/photo-1511920170033-f8396924c348">
+<h3>Tea</h3>
+<p>₹20</p>
+<button onclick="add('Tea',20)">Add</button>
+</div>
+
+<div class="card">
+<img src="https://images.unsplash.com/photo-1509042239860-f550ce710b93">
+<h3>Coffee</h3>
+<p>₹30</p>
+<button onclick="add('Coffee',30)">Add</button>
+</div>
+
+<div class="card">
+<img src="https://images.unsplash.com/photo-1604908176997-125f25cc6f3d">
+<h3>Samosa</h3>
+<p>₹15</p>
+<button onclick="add('Samosa',15)">Add</button>
+</div>
+
+<div class="card">
+<img src="https://images.unsplash.com/photo-1586190848861-99aa4a171e90">
+<h3>Sandwich</h3>
+<p>₹50</p>
+<button onclick="add('Sandwich',50)">Add</button>
+</div>
+
+</div>
+
+<h3>🛒 Cart</h3>
+<ul id="cart"></ul>
+<h3>Total: ₹<span id="total">0</span></h3>
+
+<!-- PAYMENT -->
+<h3>💳 Payment</h3>
+
+<select id="pay" onchange="toggleUPI()">
+<option value="cod">COD</option>
+<option value="upi">UPI</option>
+</select>
+
+<div id="upiBox" style="display:none;">
+<input id="upiId" placeholder="Enter UPI ID">
+<button onclick="payNow()">Pay</button>
+</div>
+
+<button onclick="placeOrder()">📦 Place Order</button>
+
+<!-- FIREBASE -->
+<script type="module">
+
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+import { getFirestore, collection, addDoc } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+
+const firebaseConfig = {
+apiKey: "AIzaSyBbs8qAU5At6BzurI9STceIEgTMFjjF7TQ",
+authDomain: "canteen-syst.firebaseapp.com",
+projectId: "canteen-syst",
+storageBucket: "canteen-syst.appspot.com",
+messagingSenderId: "373844766358",
+appId: "1:373844766358:web:4ab0e07d2341409a10dcb7"
+};
+
+const app = initializeApp(firebaseConfig);
+const db = getFirestore(app);
+
+let cart=[];
+let total=0;
+
+window.add=function(item,price){
+cart.push({item,price});
+total+=price;
+update();
+};
+
+function update(){
+let list=document.getElementById("cart");
+list.innerHTML="";
+cart.forEach(c=>{
+let li=document.createElement("li");
+li.innerText=c.item+" - ₹"+c.price;
+list.appendChild(li);
+});
+document.getElementById("total").innerText=total;
+}
+
+window.toggleUPI=function(){
+let m=document.getElementById("pay").value;
+document.getElementById("upiBox").style.display=(m==="upi")?"block":"none";
+};
+
+window.placeOrder=function(){
+
+if(cart.length===0){
+alert("Cart Empty ❌");
+return;
+}
+
+let method=document.getElementById("pay").value;
+
+if(method==="upi"){
+alert("Enter UPI ID and click Pay ❗");
+return;
+}
+
+saveOrder("COD","Paid");
+
+};
+
+window.payNow=function(){
+
+let upi=document.getElementById("upiId").value.trim();
+
+if(!upi.includes("@")){
+alert("Invalid UPI ❌");
+return;
+}
+
+alert("Payment Successful 💳");
+
+saveOrder("UPI","Paid");
+
+};
+
+async function saveOrder(method,payStatus){
+
+let id="ORD"+Date.now();
+
+/* 🔥 USER TYPE */
+let userType=document.getElementById("userType").value;
+
+/* 🔥 PRIORITY */
+let priority = (userType==="staff") ? "High" : "Normal";
+
+let order={
+orderId:id,
+items:cart,
+total:total,
+payment:method,
+paymentStatus:payStatus,
+status:"Order Placed",
+userType:userType,
+priority:priority,
+time:new Date().toLocaleString()
+};
+
+await addDoc(collection(db,"orders"),order);
+
+alert("Order Placed ✅");
+
+window.location.href="bill.html?id="+id;
+
+}
+
+</script>
+
+</body>
+</html>

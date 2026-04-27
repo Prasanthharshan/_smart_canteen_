@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Bill</title>
+
+<style>
+body{
+font-family:Arial;
+text-align:center;
+background:#141e30;
+color:white;
+}
+
+.card{
+background:white;
+color:black;
+width:300px;
+margin:auto;
+margin-top:50px;
+padding:15px;
+border-radius:10px;
+}
+</style>
+</head>
+
+<body>
+
+<h2>🧾 Bill</h2>
+
+<div id="bill"></div>
+
+<button onclick="goTrack()">📦 Track Order</button>
+
+<script type="module">
+
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+import {
+getFirestore,
+collection,
+getDocs
+} from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+
+/* 🔥 CONFIG */
+const firebaseConfig = {
+apiKey: "AIzaSyBbs8qAU5At6BzurI9STceIEgTMFjjF7TQ",
+authDomain: "canteen-syst.firebaseapp.com",
+projectId: "canteen-syst",
+storageBucket: "canteen-syst.appspot.com",
+messagingSenderId: "373844766358",
+appId: "1:373844766358:web:4ab0e07d2341409a10dcb7"
+};
+
+const app = initializeApp(firebaseConfig);
+const db = getFirestore(app);
+
+/* GET ORDER ID */
+let id = new URLSearchParams(window.location.search).get("id");
+
+/* LOAD BILL */
+async function load(){
+
+let snap = await getDocs(collection(db,"orders"));
+
+let found = null;
+
+snap.forEach((d)=>{
+let o=d.data();
+
+if(o.orderId===id){
+found=o;
+}
+});
+
+if(!found){
+document.getElementById("bill").innerHTML="❌ Bill Not Found";
+return;
+}
+
+/* ITEMS FIX */
+let itemsText="";
+
+if(Array.isArray(found.items)){
+itemsText = found.items.map(x=> x.item || x.name || x).join(", ");
+}else{
+itemsText = found.items;
+}
+
+/* SHOW BILL */
+document.getElementById("bill").innerHTML=`
+<div class="card">
+
+<h3>📦 ${found.orderId}</h3>
+
+<p><b>Items:</b> ${itemsText}</p>
+
+<p><b>Total:</b> ₹${found.total}</p>
+
+<p><b>Status:</b> ${found.status}</p>
+
+<p><b>Payment:</b> ${found.payment}</p>
+
+<p><b>Payment Status:</b> ${found.paymentStatus}</p>
+
+<p><b>Time:</b> ${found.time}</p>
+
+</div>
+`;
+
+}
+
+load();
+
+/* TRACK BUTTON */
+window.goTrack=function(){
+window.location.href="track.html?id="+id;
+};
+
+</script>
+
+</body>
+</html>
